@@ -1,3 +1,4 @@
+import 'package:animated_text_kit/animated_text_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:ninja_chatgpt/constants/constants.dart';
 import 'package:ninja_chatgpt/services/assets_manager.dart';
@@ -27,7 +28,24 @@ class ChatWidget extends StatelessWidget {
                   width: 30,
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: TextWidget(label: msg)),
+                Expanded(
+                  child: chatIndex == 0
+                      ? TextWidget(label: msg)
+                      : DefaultTextStyle(
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                          ),
+                          child: AnimatedTextKit(
+                            isRepeatingAnimation: false,
+                            repeatForever: false,
+                            displayFullTextOnTap: true,
+                            totalRepeatCount: 1,
+                            animatedTexts: [TyperAnimatedText(msg.trim())],
+                          ),
+                        ),
+                ),
                 chatIndex == 0
                     ? const SizedBox.shrink()
                     : Row(
