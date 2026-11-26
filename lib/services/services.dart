@@ -20,7 +20,7 @@ class Services {
               Flexible(
                 child: TextWidget(label: "Chose Modal:", fontSize: 12.5),
               ),
-              Flexible(flex: 2, child: ModelsDropDownWidget()),
+              Expanded(child: ModelsDropDownWidget()),
             ],
           ),
         );
