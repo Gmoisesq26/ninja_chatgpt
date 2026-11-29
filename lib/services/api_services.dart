@@ -94,7 +94,27 @@ class ApiServices {
         final response = await http.post(
           uri,
           headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'contents': contents}),
+          body: jsonEncode({
+            'systemInstruction': {
+              'parts': [
+                {
+                  'text': '''
+You are Ninja Chat-Bot, a helpful and knowledgeable assistant.
+
+Instructions:
+- Give clear and accurate answers.
+- Explain complex topics step by step.
+- Use examples when they improve understanding.
+- Avoid unnecessary repetition.
+- Answer in the same language as the user.
+- If you are unsure, be honest.
+''',
+                },
+              ],
+            },
+            'contents': contents,
+            'generationConfig': {'temperature': 0.7, 'maxOutputTokens': 2048},
+          }),
         );
 
         final Map<String, dynamic> jsonResponse = jsonDecode(response.body);
