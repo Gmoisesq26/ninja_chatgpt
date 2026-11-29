@@ -1,72 +1,46 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import 'package:ninja_chatgpt/constants/constants.dart';
-import 'package:ninja_chatgpt/services/api_services.dart';
-import 'package:ninja_chatgpt/widgets/text_widget.dart';
+import 'package:ninja_chatgpt/providers/models_provider.dart';
 
-class ModelsDropDownWidget extends StatefulWidget {
+class ModelsDropDownWidget extends StatelessWidget {
   const ModelsDropDownWidget({super.key});
 
   @override
-  State<ModelsDropDownWidget> createState() => _ModelsDropDownWidgetState();
-}
-
-class _ModelsDropDownWidgetState extends State<ModelsDropDownWidget> {
-  List<Map<String, dynamic>> models = [];
-
-  String? currentModel;
-
-  bool isLoading = true;
-  String? errorMessage;
-
-  @override
-  void initState() {
-    super.initState();
-    loadModels();
-  }
-
-  Future<void> loadModels() async {
-    try {
-      final result = await ApiServices.getModels();
-
-      if (!mounted) return;
-
-      setState(() {
-        models = result;
-        currentModel = ApiServices.selectedModel;
-        isLoading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        errorMessage = error.toString();
-        isLoading = false;
-      });
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
-    if (isLoading) {
+    final modelsProvider = context.watch<ModelsProvider>();
+
+    // Mientras se cargan los modelos.
+    if (modelsProvider.isLoading) {
       return const CircularProgressIndicator(color: Colors.white);
     }
 
-    if (errorMessage != null) {
-      return TextButton(
-        onPressed: () {
-          setState(() {
-            isLoading = true;
-            errorMessage = null;
-          });
-
-          loadModels();
-        },
-        child: const Text('Reintentar', style: TextStyle(color: Colors.white)),
+    // Si ocurre un error.
+    if (modelsProvider.errorMessage != null) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Error: ${modelsProvider.errorMessage}',
+            style: const TextStyle(color: Colors.redAccent, fontSize: 12),
+            textAlign: TextAlign.center,
+          ),
+          TextButton(
+            onPressed: () {
+              modelsProvider.loadModels();
+            },
+            child: const Text(
+              'Reintentar',
+              style: TextStyle(color: Colors.white),
+            ),
+          ),
+        ],
       );
     }
 
-    if (models.isEmpty) {
+    // Si no hay modelos disponibles.
+    if (modelsProvider.models.isEmpty) {
       return const Text(
         'No hay modelos disponibles',
         style: TextStyle(color: Colors.white),
@@ -77,9 +51,9 @@ class _ModelsDropDownWidgetState extends State<ModelsDropDownWidget> {
       isExpanded: true,
       dropdownColor: scaffoldBackgroundColor,
       iconEnabledColor: Colors.white,
-      value: currentModel,
+      value: modelsProvider.selectedModel,
 
-      items: models.map((model) {
+      items: modelsProvider.models.map((model) {
         return DropdownMenuItem<String>(
           value: model['name'],
           child: SizedBox(
@@ -97,10 +71,7 @@ class _ModelsDropDownWidgetState extends State<ModelsDropDownWidget> {
       onChanged: (value) {
         if (value == null) return;
 
-        setState(() {
-          currentModel = value;
-          ApiServices.selectedModel = value;
-        });
+        modelsProvider.selectModel(value);
 
         print('Modelo seleccionado: $value');
       },

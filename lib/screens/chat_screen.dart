@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
+import 'package:provider/provider.dart';
 
 import 'package:ninja_chatgpt/constants/constants.dart';
-import 'package:ninja_chatgpt/models/chat_model.dart';
-import 'package:ninja_chatgpt/services/api_services.dart';
+import 'package:ninja_chatgpt/providers/chats_provider.dart';
+import 'package:ninja_chatgpt/providers/models_provider.dart';
 import 'package:ninja_chatgpt/services/services.dart';
 import 'package:ninja_chatgpt/widgets/chat_widget.dart';
 
@@ -17,22 +18,23 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
-  Future<void> _initializeModel() async {
-    try {
-      await ApiServices.getModels();
-
-      if (!mounted) return;
-
-      setState(() {});
-
-      print('Modelo listo: ${ApiServices.selectedModel}');
-    } catch (error) {
-      print('No se pudo seleccionar un modelo: $error');
-    }
-  }
-
   final ScrollController _scrollController = ScrollController();
 
+  late TextEditingController textEditingController;
+
+  @override
+  void initState() {
+    super.initState();
+
+    textEditingController = TextEditingController();
+
+    // Cargar los modelos al iniciar la aplicación.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ModelsProvider>().loadModels();
+    });
+  }
+
+  // Desplazar la conversación hasta el último mensaje.
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
@@ -45,93 +47,42 @@ class _ChatScreenState extends State<ChatScreen> {
     });
   }
 
-  late TextEditingController textEditingController;
-
-  late List<ChatModel> messages;
-
-  bool _isGenerating = false;
-
-  @override
-  void initState() {
-    super.initState();
-
-    textEditingController = TextEditingController();
-
-    // Iniciar el chat sin mensajes preescritos.
-    messages = [
-      ChatModel(msg: 'Hello again! How can I help you today?', chatIndex: 1),
-    ];
-    _initializeModel();
-  }
-
-  // Enviar mensaje a Gemini.
+  // Enviar mensaje.
   Future<void> _sendMessage() async {
     final text = textEditingController.text.trim();
 
-    if (text.isEmpty || _isGenerating) return;
+    if (text.isEmpty) return;
 
-    bool messageAdded = false;
+    final chatsProvider = context.read<ChatsProvider>();
+    final modelsProvider = context.read<ModelsProvider>();
+
+    if (chatsProvider.isGenerating) return;
+
+    final model = modelsProvider.selectedModel;
+
+    if (model == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay un modelo disponible.')),
+      );
+      return;
+    }
+
+    textEditingController.clear();
 
     try {
-      // Obtener modelos si todavía no se ha seleccionado uno.
-      if (ApiServices.selectedModel == null) {
-        await ApiServices.getModels();
-      }
+      final sending = chatsProvider.sendMessage(text: text, model: model);
 
-      final model = ApiServices.selectedModel;
-
-      if (model == null) {
-        throw Exception('No hay un modelo seleccionado');
-      }
-
-      // Agregar mensaje del usuario.
-      setState(() {
-        messages.add(ChatModel(msg: text, chatIndex: 0));
-
-        _isGenerating = true;
-      });
       _scrollToBottom();
 
-      messageAdded = true;
+      await sending;
 
-      textEditingController.clear();
-
-      // Enviar historial completo a Gemini.
-      final response = await ApiServices.sendMessage(
-        model: model,
-        messages: messages.skip(1).toList(),
-      );
-
-      if (!mounted) return;
-
-      // Agregar respuesta de Gemini.
-      setState(() {
-        messages.add(ChatModel(msg: response, chatIndex: 1));
-      });
+      _scrollToBottom();
     } catch (error) {
-      print('Error en el chat: $error');
-
       if (!mounted) return;
 
-      if (messageAdded) {
-        setState(() {
-          messages.add(
-            ChatModel(
-              msg: 'No se pudo obtener una respuesta: $error',
-              chatIndex: 1,
-            ),
-          );
-        });
-      } else {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text('Error: $error')));
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isGenerating = false;
-        });
-      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('No se pudo obtener una respuesta: $error')),
+      );
     }
   }
 
@@ -144,17 +95,17 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final chatsProvider = context.watch<ChatsProvider>();
+    final modelsProvider = context.watch<ModelsProvider>();
+
     return Scaffold(
       appBar: AppBar(
         elevation: 2,
-
         leading: Padding(
           padding: const EdgeInsets.all(8.0),
           child: Image.asset(AssetsManager.openaiLogo),
         ),
-
-        title: const Text("Ninja Chat-Bot"),
-
+        title: const Text('Ninja Chat-Bot'),
         actions: [
           IconButton(
             onPressed: () async {
@@ -173,9 +124,9 @@ class _ChatScreenState extends State<ChatScreen> {
               child: ListView.builder(
                 controller: _scrollController,
                 padding: const EdgeInsets.only(bottom: 10),
-                itemCount: messages.length,
+                itemCount: chatsProvider.messages.length,
                 itemBuilder: (context, index) {
-                  final message = messages[index];
+                  final message = chatsProvider.messages[index];
 
                   return ChatWidget(
                     msg: message.msg,
@@ -186,42 +137,44 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
 
             // Indicador de escritura.
-            if (_isGenerating) ...[
+            if (chatsProvider.isGenerating) ...[
               const SpinKitThreeBounce(color: Colors.white, size: 18),
               const SizedBox(height: 15),
             ],
 
+            // Indicador de carga de modelos.
+            if (modelsProvider.isLoading)
+              const Padding(
+                padding: EdgeInsets.all(8.0),
+                child: Text(
+                  'Loading models...',
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ),
+
             // Campo para escribir mensajes.
             Material(
               color: cardcolor,
-
               child: Padding(
                 padding: const EdgeInsets.all(8.0),
-
                 child: Row(
                   children: [
                     Expanded(
                       child: TextField(
                         style: const TextStyle(color: Colors.white),
-
                         controller: textEditingController,
-
-                        enabled: !_isGenerating,
-
-                        onSubmitted: (_) {
-                          _sendMessage();
-                        },
-
+                        enabled: !chatsProvider.isGenerating,
+                        onSubmitted: (_) => _sendMessage(),
                         decoration: const InputDecoration.collapsed(
-                          hintText: "¿How can i help you?",
+                          hintText: 'How can I help you?',
                           hintStyle: TextStyle(color: Colors.grey),
                         ),
                       ),
                     ),
-
                     IconButton(
-                      onPressed: _isGenerating ? null : _sendMessage,
-
+                      onPressed: chatsProvider.isGenerating
+                          ? null
+                          : _sendMessage,
                       icon: const Icon(Icons.send, color: Colors.white),
                     ),
                   ],

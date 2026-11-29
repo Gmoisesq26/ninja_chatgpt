@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'package:ninja_chatgpt/constants/constants.dart';
 import 'package:ninja_chatgpt/widgets/drop_down.dart';
 import 'package:ninja_chatgpt/widgets/text_widget.dart';
@@ -18,7 +19,7 @@ class Services {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: const [
               Flexible(
-                child: TextWidget(label: "Chose Modal:", fontSize: 12.5),
+                child: TextWidget(label: "Choose Model:", fontSize: 12.5),
               ),
               Expanded(child: ModelsDropDownWidget()),
             ],
