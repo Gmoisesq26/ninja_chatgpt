@@ -23,15 +23,14 @@ class ModelsProvider with ChangeNotifier {
   Future<void> loadModels() async {
     _isLoading = true;
     _errorMessage = null;
-
     notifyListeners();
 
     try {
       _models = await ApiServices.getModels();
-
       _selectedModel = ApiServices.selectedModel;
     } catch (error) {
       _errorMessage = error.toString();
+      debugPrint('Error loading models: $error');
     } finally {
       _isLoading = false;
       notifyListeners();

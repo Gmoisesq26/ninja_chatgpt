@@ -22,18 +22,13 @@ class ModelsDropDownWidget extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Error: ${modelsProvider.errorMessage}',
+            modelsProvider.errorMessage!,
             style: const TextStyle(color: Colors.redAccent, fontSize: 12),
             textAlign: TextAlign.center,
           ),
           TextButton(
-            onPressed: () {
-              modelsProvider.loadModels();
-            },
-            child: const Text(
-              'Reintentar',
-              style: TextStyle(color: Colors.white),
-            ),
+            onPressed: modelsProvider.loadModels,
+            child: const Text('Retry', style: TextStyle(color: Colors.white)),
           ),
         ],
       );

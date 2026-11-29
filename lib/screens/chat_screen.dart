@@ -51,7 +51,12 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _sendMessage() async {
     final text = textEditingController.text.trim();
 
-    if (text.isEmpty) return;
+    if (text.isEmpty) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Please enter a message.')));
+      return;
+    }
 
     final chatsProvider = context.read<ChatsProvider>();
     final modelsProvider = context.read<ModelsProvider>();
